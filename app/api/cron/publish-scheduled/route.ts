@@ -4,8 +4,10 @@ import { apiError, apiInternalError } from "@/lib/api/error-response";
 import { recordAuditLog } from "@/lib/audit/log";
 import { collectChangedUrls, submitToIndexNow } from "@/lib/seo/indexnow";
 
-// IndexNow で知らせる範囲。1日1回の実行なので、取りこぼしが出ないよう少し重ねて25時間前からとする
-const INDEXNOW_LOOKBACK_MS = 25 * 60 * 60 * 1000;
+// IndexNow で知らせる範囲。毎時の実行なので、取りこぼしが出ないよう少し重ねて2時間前からとする。
+// vercel.json の実行間隔とセットの値。間隔だけを縮めると、同じURLを何度も送り直すことになる
+// （1日1回のときの25時間のまま毎時にすると、1つの変更を約25回送ってしまう）。
+const INDEXNOW_LOOKBACK_MS = 2 * 60 * 60 * 1000;
 
 // FR-INV-007: 車両の公開予約。status = 'draft' かつ scheduled_publish_at が現在時刻以前の
 // 車両を 'published' に切り替える。
@@ -14,12 +16,12 @@ const INDEXNOW_LOOKBACK_MS = 25 * 60 * 60 * 1000;
 // 倣い、published_at も現在時刻をセットする。
 //
 // Vercel Cron Jobs（vercel.json）から呼び出されるバッチエンドポイント。
-// 実行間隔は「1日1回（0 0 * * * ＝ 毎日09:00 JST）」。本来は公開予約の精度を上げるため毎時
-// （0 * * * *）にしたいが、VercelのHobby（無料）プランは1日1回より高頻度のCronを許可しておらず、
-// 毎時指定のままではデプロイ自体が「Hobby accounts are limited to daily cron jobs」で失敗し、
-// Cronに限らず全ての更新が本番に反映されなくなる（2026-08-08にこの事象が発生していた）。
-// Proプランへのアップグレード（docs/tasks/ISSUE-003、商用利用のため元々必須）の完了後は
-// vercel.json のscheduleを "0 * * * *" に戻すこと。
+// 実行間隔は「毎時（0 * * * *）」。VercelのProプランが前提（2026-12-29に移行、docs/tasks/ISSUE-003）。
+// Hobby（無料）プランは1日1回より高頻度のCronを許可しておらず、毎時指定のままHobbyに戻すと
+// デプロイ自体が「Hobby accounts are limited to daily cron jobs」で失敗し、Cronに限らず
+// 全ての更新が本番に反映されなくなる（2026-08-08にこの事象が発生していた）。
+// Hobbyに戻す場合は、先に vercel.json のscheduleを "0 0 * * *" に、
+// 上の INDEXNOW_LOOKBACK_MS を25時間に戻すこと。
 //
 // 第三者が呼び出せてしまうと不正にステータスが公開へ書き換えられてしまう。
 // そのためVercel Cron Jobsの標準的な方式（Authorization: Bearer ${CRON_SECRET}）で
@@ -92,7 +94,7 @@ export async function GET(request: NextRequest) {
     ),
   ]);
 
-  // その日に変わった公開ページを Bing などに知らせる（lib/seo/indexnow.ts）。
+  // 直近に変わった公開ページを Bing などに知らせる（lib/seo/indexnow.ts）。
   // 知らせるのは補助的な処理なので、失敗しても公開予約の結果は返す（ログには残す）
   let indexNow: { submitted: number; status: number | null } | null = null;
   try {
