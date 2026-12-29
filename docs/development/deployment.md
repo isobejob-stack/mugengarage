@@ -96,6 +96,8 @@ Vercel公式ドキュメント（[Hobby Plan](https://vercel.com/docs/plans/hobb
 
 開発・確認段階（Preview環境、社内的な動作確認）では `*.vercel.app` のままでも実務上問題になりにくいが、一般ユーザーへの本番公開時点までにはこの2点の対応を完了させること。詳細は [docs/tasks/ISSUE-003](../tasks/ISSUE-003-production-domain-and-plan-upgrade.md) を参照。
 
+> **2026-12-29**: Proプランへの移行は完了した。残りは独自ドメインの取得・設定。
+
 ## 8.2 検証済みコミット（署名）とデプロイのブロック（2026-08-16追記）
 
 Vercelのチーム設定 Security & Privacy に「検証済みコミットを要求する（Require verified commits）」がある。有効にすると、**GitHubで「Verified」と表示されないコミットのビルドがブロックされる**。チーム全体の設定だが、説明文の通りプロジェクト側（Project → Settings → Git）で上書きできる。
